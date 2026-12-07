@@ -1,0 +1,11 @@
+title: Data Augmentation
+summary: Data augmentation creates training examples from existing ones using transformations that preserve the task target or update it in a defined way.
+tags: [machine-learning, training, datasets]
+related: [overfitting]
+sources:
+  - title: TensorFlow Core, Data augmentation
+    url: https://www.tensorflow.org/tutorials/images/data_augmentation
+  - title: "Zhang et al. (2018), mixup: Beyond Empirical Risk Minimization"
+    url: https://arxiv.org/abs/1710.09412
+  - title: scikit-learn, Common pitfalls and recommended practices
+    url: https://scikit-learn.org/stable/common_pitfalls.html
