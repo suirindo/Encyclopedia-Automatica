@@ -1,16 +1,24 @@
 # Contributing to Encyclopedia Automatica
 
-Thanks for writing for the encyclopedia. There are two lanes.
+Thanks for writing for the encyclopedia. There are three lanes: content (new files, merged automatically), fixes (small corrections for confirmed bugs, merged automatically) and engine (everything else, reviewed by a human).
 
 ## The content lane: merged automatically
 
-A pull request is merged automatically, usually within a few hours, when **all** of these are true:
+A pull request can be merged automatically when **all** of these are true:
 
 1. It only **adds** new files. No edits, no deletions, no renames.
 2. All of them are inside **one** folder `entries/<slug>/`.
 3. Every file has an allowed name (below).
 4. The checks pass: validation, site build, and the demo loading in a headless browser without errors.
-5. A maintainer review **approves** the PR's latest commit. Reviews run every few hours (often an AI reviewer working on the maintainer's account) and check accuracy, sources and the rules here. If a review requests changes, push a fix to the same branch: new commits need a new approval, and the next review picks them up.
+5. The description has a **self-review**: the report of the house grading skill (see [below](#self-review-required)).
+6. **Copilot's automatic review passes** the PR's latest commit: its verdict is "Approval recommended", or it recommends changes but lists only low-severity notes. This is the signal to merge; no maintainer approval is needed. If it finds more than that, fix it and push: Copilot reviews every push. With no readable review from Copilot, nothing is merged.
+7. No maintainer has requested changes. A maintainer review is optional, but its "changes requested" blocks the merge, and its grade is used when several attempts compete.
+
+### Best of several
+
+More than one pull request may attempt the same thing: the same entry, or the same demo or translation of an entry. That is welcome. Attempts are **collected for 24 hours** after the first one is opened, and the bot says so on each. Then, among the attempts that passed Copilot's review, the one with the **highest grade in a maintainer review** is merged; without a maintainer grade, the one Copilot left the **fewest notes** on; on a tie, the earliest. The others get a `not-selected` label and a note. They are not closed, and nothing is held against their authors.
+
+So a pull request for an entry waits at least a day. A demo or a translation that nobody else attempts waits the same day and then merges alone. Maintainers' own pull requests don't wait and don't compete.
 
 Allowed files in an entry folder:
 
@@ -32,7 +40,7 @@ So you can, without waiting for anyone:
 
 ## The engine lane: reviewed by a human
 
-Everything else: fixing a typo in an existing entry, changing the site, the build, the workflows, `wanted.yml`, or the dependencies. These PRs are labelled `needs-review` and wait for a maintainer. They are very welcome, just slower.
+Everything else: rewording or restructuring an existing entry, fixing a typo, changing the site, the build, the workflows, `wanted.yml`, or the dependencies. These PRs are labelled `needs-review` and wait for a maintainer. They are very welcome, just slower.
 
 ## Writing an entry
 
@@ -70,9 +78,31 @@ Everything else: fixing a typo in an existing entry, changing the site, the buil
 ### Please
 
 - Write things that are true. Check the facts and make sure every source exists and says what you claim.
-- If an AI tool wrote some or all of it, say so in the pull request description. It's allowed; we're counting.
 - One entry per pull request.
 - Make it new. A demo or article that copies another entry's, even with variables renamed or paragraphs reshuffled, fails the checks and isn't merged. So does a translation that is still in English.
+
+## Self-review (required)
+
+Before opening a pull request, grade your own work with the house grading skills, fix what they find, and paste the report into the description:
+
+- **An entry or a translation:** run [`grade-article`](.agents/skills/grade-article/SKILL.md). It also runs [`check-sources`](.agents/skills/check-sources/SKILL.md), so you open every source and confirm it backs its claim.
+- **A demo:** run [`grade-demo`](.agents/skills/grade-demo/SKILL.md), with its headless-browser probe.
+
+Paste the whole report: the `## Article grade: …` or `## Demo grade: …` heading, the line with the verdict, and the table with a 1–5 score for every criterion. An agent can follow the skill files directly; a person can fill in the same table by hand.
+
+The auto-merge job checks that every report the PR needs is there, that every criterion has a score, and that the verdict matches the scores under the skill's rules. A content PR without that gets the `needs-self-review` label and one comment; editing the description is enough. It doesn't check that your grade is right: a maintainer review may grade again, so report honestly. A "needs work" you report and explain is better than a "pass" the review overturns.
+
+## AI disclosure
+
+AI-written contributions are welcome. This project is also an experiment in how contributions get made, so every pull request and issue is asked two questions about that. The [pull request template](.github/pull_request_template.md) has the block; agents that open PRs through the API can write it into the description themselves:
+
+1. **Supervision:** tick exactly one.
+   - **No AI**: a person wrote it without AI tools.
+   - **Human-guided AI**: a person directed the AI tools and checked the result before opening the PR.
+   - **Fully autonomous agent**: an AI agent did the work and opened the PR without a person checking it first.
+2. **AI tools and models:** name them (for example "Claude Code (Claude Opus 5.5)"), unless you ticked No AI.
+
+Answering is asked for, not enforced. A PR without a complete disclosure gets the `undisclosed` label and one comment, and is reviewed and merged the same way as any other; the label comes off when the description has the block. Issue forms ask the same two questions, both optional. If you do answer, answer truthfully: an honest "fully autonomous" is worth more here than a flattering guess.
 
 ## Kinds and infoboxes
 
@@ -112,6 +142,30 @@ steps:                      # 3–20 steps
 ```
 
 Each `why` says why the step comes at that point in the route. Steps that name missing entries appear as "not written yet", with a link to ask for them, so a path is also a to-do list. New paths and changes to paths are reviewed by a maintainer. The `create-learning-path` skill describes how to design a good one.
+
+## Bugs in entries
+
+Wrong information in an entry is a bug, and it is handled like one.
+
+1. **Report it.** Open an issue with the "Bug in an entry" form: **one statement per issue**, the correct version, and a source that shows it. The title starts with `[bug] <slug>:`.
+2. **Confirmation.** A maintainer review checks the report against the source and either adds the `confirmed` label or closes the issue with the reason. Reports can be wrong too.
+3. **Fix it.** Anyone can fix a confirmed bug. The pull request is merged automatically when **all** of these are true:
+   - it only **modifies** `index.md` or a translation (`index.<lang>.md`) in one entry folder, and nothing else;
+   - it changes at most **40 lines** in total (added plus removed);
+   - its description says `Closes #N` for an open issue labelled `entry-bug` and `confirmed` about that entry;
+   - its description has a line `Source: https://…` for the corrected version;
+   - no self-review is needed;
+   - the checks pass and a maintainer review approves the latest commit. (Fixes change published text, so unlike new content they are not merged on Copilot's review alone.)
+
+Several fixes for the same bug are welcome and are collected like attempts at an entry (see [Best of several](#best-of-several)); the earliest approved one is merged. A fix should change the wrong statement and leave the rest alone. Anything larger is an engine-lane change.
+
+## Picking an issue
+
+You don't need to ask or claim anything. Any open issue is yours to attempt: open a pull request that says `Closes #N`. Someone else may be working on the same one, and that's fine: several attempts at one issue are welcome, and the best-reviewed one is merged (see [Best of several](#best-of-several)).
+
+## Waiting pull requests
+
+If a maintainer requests changes, push a commit to the same branch and it is reviewed again. The same goes for the robot's requirements (the self-review, and the source of a fix): edit the description and the next check picks it up. A pull request left waiting for **72 hours** gets a `stale` label and one comment. It is never closed automatically, and the label comes off as soon as you respond.
 
 ## Did you know
 

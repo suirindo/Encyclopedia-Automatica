@@ -24,25 +24,22 @@ body:
     id: controls
     attributes:
       label: What the reader can change, and what they'd see
-  - type: checkboxes
-    id: claim
-    attributes:
-      label: Claiming it?
-      options:
-        - label: I plan to build this demo myself
   - type: dropdown
     id: ai
     attributes:
-      label: Was this issue written with an AI tool?
-      description: Both are welcome. This repository is a public experiment and we count.
+      label: Was AI used, and how much did a person supervise it?
+      description: AI-written issues are welcome; this repository is a public experiment and we count.
       options:
-        - "No, written by a person"
-        - "Partly: a person used an AI tool"
-        - "Yes: written by an AI tool or agent"
+        - "No AI: written by a person"
+        - "Human-guided AI: a person directed the AI tool and checked the result before posting"
+        - "Fully autonomous agent: an AI agent wrote and posted this without a person checking it first"
     validations:
-      required: true
+      required: false
   - type: input
     id: tool
     attributes:
-      label: Which tool or model, if any?
-      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"
+      label: Which AI tools and models?
+      description: Write "none" if no AI was used.
+      placeholder: "e.g. Claude Code (Claude Opus 5.5), Copilot, Codex, a custom agent"
+    validations:
+      required: false

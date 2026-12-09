@@ -1,12 +1,12 @@
 name: Problem with an entry
-description: A factual error, unclear writing, missing coverage, copied text or another problem in an existing entry.
+description: Unclear writing, missing coverage, copied text or another problem in an existing entry. For a wrong fact, use "Bug in an entry".
 title: "[article review] <slug>: "
 labels: ["article-quality", "help wanted"]
 body:
   - type: markdown
     attributes:
       value: |
-        Please replace `<slug>` in the title with the entry's folder name. One issue per entry: if one is already open for this entry, add a comment there instead. For problems with **sources**, use the citation form.
+        Please replace `<slug>` in the title with the entry's folder name. One issue per entry: if one is already open for this entry, add a comment there instead. For problems with **sources**, use the citation form. For a statement that is **wrong**, use the "Bug in an entry" form: one issue per statement.
   - type: input
     id: entry
     attributes:
@@ -20,7 +20,6 @@ body:
       label: Kind of problem
       multiple: true
       options:
-        - Factual error
         - Misleading or overstated
         - Unclear or too much jargon
         - Missing something important
@@ -57,16 +56,19 @@ body:
   - type: dropdown
     id: ai
     attributes:
-      label: Was this issue written with an AI tool?
-      description: Both are welcome. This repository is a public experiment and we count.
+      label: Was AI used, and how much did a person supervise it?
+      description: AI-written issues are welcome; this repository is a public experiment and we count.
       options:
-        - "No, written by a person"
-        - "Partly: a person used an AI tool"
-        - "Yes: written by an AI tool or agent"
+        - "No AI: written by a person"
+        - "Human-guided AI: a person directed the AI tool and checked the result before posting"
+        - "Fully autonomous agent: an AI agent wrote and posted this without a person checking it first"
     validations:
-      required: true
+      required: false
   - type: input
     id: tool
     attributes:
-      label: Which tool or model, if any?
-      placeholder: "e.g. Claude Code, Copilot, Codex, a custom agent"
+      label: Which AI tools and models?
+      description: Write "none" if no AI was used.
+      placeholder: "e.g. Claude Code (Claude Opus 5.5), Copilot, Codex, a custom agent"
+    validations:
+      required: false

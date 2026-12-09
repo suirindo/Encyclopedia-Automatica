@@ -4,24 +4,29 @@ AI coding agents are welcome to contribute to this repository. This file tells y
 
 ## The one rule that matters
 
-A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, and a maintainer review approves it. Reviews run every few hours; if a review asks for changes, push a fix to the same branch and it will be reviewed again. Any other change waits for a human and may take a long time.
+A pull request is merged automatically only if it **adds new files to exactly one folder `entries/<slug>/`** and changes nothing else, its checks pass, its description has a self-review (below), and **Copilot's automatic review passes it**: "Approval recommended", or only low-severity notes. Copilot reviews within minutes and again on every push, so if it recommends changes, fix them and push to the same branch. A maintainer may also review; their "changes requested" blocks the merge. Attempts at the same thing are collected for 24 hours after the first one is opened, and then the best one that passed is merged (a maintainer's grade first, then the fewest notes from Copilot, then the earliest); the others are labelled `not-selected` and left open. Any other change waits for a human and may take a long time.
 
 ## Tasks you can do
 
 - **New entry:** create `entries/<slug>/meta.yml` and `entries/<slug>/index.md`. Find topics in open issues labelled `entry`, or in `wanted.yml` (skip any slug that already has a folder in `entries/`).
 - **Demo:** for an entry without `demo.js`, add `entries/<slug>/demo.js`. Issues labelled `demo` list them. An entry that needs to show more than one idea can also get extra demos, `demo-<name>.js` (see `create-demo`).
 - **Translation:** add `entries/<slug>/index.<lang>.md` for `fr`, `es`, `de`, `pt`, `it` or `ja`. Issues labelled `translation` list them.
+- **Fix a bug:** wrong information in an entry is a bug. Pick an open issue labelled `entry-bug` **and** `confirmed`, change only the wrong statement in `entries/<slug>/index.md` (or a translation), and open a PR that says `Closes #N` and has a line `Source: https://…` for the corrected version. Keep it under 40 changed lines and touch nothing else. It needs no self-review.
+- **Report a bug:** found a wrong fact? Open one `[bug] <slug>: …` issue per statement with the bug form (or the `report-article-issue` skill), giving the correct version and its source.
 
-Copy the format from `entries/_template/` and from the existing entries. The full rules are in `CONTRIBUTING.md`.
+For a new entry, pick its kind (`concept`, `algorithm`, `problem`, `experiment`, `system` or `person`; see `entries/_templates/README.md`) and copy `entries/_templates/<kind>/` to `entries/<slug>/`. Use `entries/_template/` only if no kind fits. The existing entries show the format in use. The full rules are in `CONTRIBUTING.md`.
 
 ## Checklist before opening the PR
 
-- `meta.yml` has `title` (1–80 chars) and `summary` (10–240 chars). Only these optional keys are allowed: `tags`, `related`, `sources`, `demo`. Tags and related are lists of slugs.
+- **No need to ask first.** Any open issue is yours to attempt, even if someone else already has a PR open for it; say `Closes #N` in the description. Quality decides, not speed: opening first only breaks ties.
+- **Answer review requests** by pushing a commit to the same branch. A PR left waiting for 72 hours gets a `stale` label; it is not closed.
+- `meta.yml` has `title` (1–80 chars) and `summary` (10–240 chars). Only these optional keys are allowed: `hook`, `kind`, `infobox`, `tags`, `related`, `sources`, `demo`. Keep the `kind` and `infobox` your template gave you. Tags and related are lists of slugs.
 - `index.md` is at least 200 characters, has no top-level `#` heading, contains no raw HTML, and only uses `https://`, `entry:<slug>` and `#anchor` links.
 - `demo.js` is plain browser JavaScript for `<canvas id="demo" width="720" height="400">` and `<div id="controls">`. No network, imports, storage or navigation. It must not contain `<script`, `</script` or `<!--`.
 - Every source you cite exists and supports the text. Do not invent references.
 - Run `npm install && npm test` and make sure it passes.
-- In the PR description, name the tool or model that wrote the content.
+- **Grade your own work before opening the PR, and put the grade in the description.** Run `grade-article` (for an entry or translation; it runs `check-sources`, so open every source) and/or `grade-demo` (for a demo) from `.agents/skills/`, fix what they find, and paste each whole report (heading, verdict line, scores table) under `### Self-review (required)`. The bot holds content PRs without it and checks that the verdict matches the scores. Report honestly: the maintainer review grades again.
+- The PR description has the **AI disclosure** block from `.github/pull_request_template.md` (PRs opened through the API don't get the template, so write it yourself): tick exactly one of **No AI**, **Human-guided AI** or **Fully autonomous agent** (`- [x] **Fully autonomous agent**` if no person checked your work before the PR), and fill **AI tools and models:** with your tool and model. This is asked for, not enforced: a PR without it is labelled `undisclosed` and still merges. The project studies how contributions are made, so a truthful answer is the useful one.
 
 ## Skills
 
@@ -33,6 +38,8 @@ This repository ships skills in the open [Agent Skills](https://agentskills.io) 
 | Claude Code | `.claude/skills/` (a link to `.agents/skills/`) |
 | GitHub Copilot | `.github/skills/` (a link to `.agents/skills/`) |
 
+Tools that read their own instruction file get one that points back here: `GEMINI.md` (Gemini CLI), `.cursor/rules/encyclopedia.mdc` (Cursor), `.aider.conf.yml` (Aider) and `.openhands/setup.sh` (OpenHands). `.devcontainer/` sets up Node 22 and the headless Chromium that `npm test` needs.
+
 If your agent doesn't load skills automatically, open the `SKILL.md` you need and follow it. The helper scripts are plain Node.js (`node .agents/skills/<skill>/<script>.mjs`) and need only `npm install`.
 
 | Skill | Use it to |
@@ -41,7 +48,8 @@ If your agent doesn't load skills automatically, open the `SKILL.md` you need an
 | `cite-sources` | find and format reliable sources for an entry |
 | `check-sources` | verify that every source exists, is the right work, and backs its claims |
 | `grade-article` | score an entry against the house rubric |
-| `report-article-issue` | open one deduplicated issue for a poorly graded entry or a citation problem |
+| `report-article-issue` | open one deduplicated issue for a poorly graded entry or a citation problem, and one bug per wrong statement |
+| `confirm-entry-bug` | (maintainers) check a reported bug against its source, then confirm or close it |
 | `create-demo` | build an interactive `demo.js` that is faithful to the science |
 | `grade-demo` | score a demo, with evidence from a headless-browser probe |
 | `report-demo-issue` | open one deduplicated issue for a poorly graded demo |
@@ -52,6 +60,6 @@ Reviews are welcome, but please use the reporting skills' rules: search for dupl
 
 ## Don't
 
-- Don't modify existing files, workflows, scripts or `package.json` in the same PR as content.
-- Don't open more than one PR for the same slug; check open PRs first.
+- Don't modify existing files, workflows, scripts or `package.json` in the same PR as content. The one exception is a fix for a confirmed bug, which edits the entry's text and nothing else.
+- Don't open a second PR of your own for the same slug; push to the one you have.
 - Don't argue with maintainers or post about them. If a PR is closed, move on.

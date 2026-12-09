@@ -1,8 +1,11 @@
-// The contributor dossier: per-account facts about every pull request author.
+// Contributors: who has added what, and how contributions behave overall.
 //
-// Everything here comes from public GitHub data and the repository itself. It is
-// descriptive, not a verdict: numbers and dates, no labels. Accounts listed in
-// optout.yml are left out.
+// Everything here comes from public GitHub data and the repository itself. The site
+// publishes it two ways, and nothing else:
+//   - publicProfile(): what each account added, for the Contributors page (a thank-you).
+//   - aggregate(): removals, similarity and grades summed over all outside
+//     accounts, for the Stats page. These are never shown per account.
+// Accounts listed in optout.yml are left out of both.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
@@ -10,9 +13,8 @@ import { github } from './github.mjs';
 import { normalizeCode, normalizeText, shingles, similarity } from './duplicates.mjs';
 
 export const TOOLS = ['Claude', 'Codex', 'Copilot', 'Cursor', 'Devin', 'Gemini', 'OpenClaw', 'Aider', 'Jules'];
-// Comments that claim an issue: "I'd like to work on this", "can I take this?", "please assign me", …
-export const CLAIM_RE = /\b(work on (this|it)|take (this|it)( on)?|pick (this|it) up|assign (it to )?me|assigned to me|i'?ll (do|write|handle|take|work)|i (would|'d) like to (work|contribute|write|take)|can i (work|take|do))\b/i;
-export const LINK_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)/gi;
+import { LINK_RE } from './stale.mjs';
+export { LINK_RE };
 const VERDICT_RE = /Verdict:\s*\**\s*(pass|needs work|fail)/i;
 
 const median = (xs) => {
@@ -46,17 +48,17 @@ function copyScore(slug, file, entries) {
 }
 
 /**
- * Collect the dossier. `entries` is the build's Map of loaded entries.
- * Returns { generated, accounts: [...] } or null without a token.
+ * Collect per-account records. `entries` is the build's Map of loaded entries.
+ * Returns { generated, accounts: [...] } or null without a token. The records are
+ * for the build only: publish them through publicProfile() and aggregate().
  */
-export async function collectDossier({ repo, entries, root, token = process.env.GITHUB_TOKEN }) {
+export async function collectContributors({ repo, entries, root, token = process.env.GITHUB_TOKEN }) {
   if (!token) return null;
   const gh = github(token);
   const owner = repo.split('/')[0].toLowerCase();
   const optout = readOptOut(root);
-  const [prs, comments, gradeIssues] = await Promise.all([
+  const [prs, gradeIssues] = await Promise.all([
     gh.all(`/repos/${repo}/pulls?state=all&sort=created&direction=asc`),
-    gh.all(`/repos/${repo}/issues/comments?sort=created&direction=asc`),
     gh.all(`/repos/${repo}/issues?state=all&labels=article-quality`).then(async (a) => [...a, ...(await gh.all(`/repos/${repo}/issues?state=all&labels=demo-quality`))]),
   ]);
 
@@ -64,7 +66,7 @@ export async function collectDossier({ repo, entries, root, token = process.env.
   const acct = (login) => {
     const key = login.toLowerCase();
     if (!accounts.has(key)) {
-      accounts.set(key, { login, prs: [], claims: [], files: [], grades: { pass: 0, 'needs work': 0, fail: 0 }, tools: new Set() });
+      accounts.set(key, { login, prs: [], files: [], grades: { pass: 0, 'needs work': 0, fail: 0 }, tools: new Set() });
     }
     return accounts.get(key);
   };
@@ -95,43 +97,6 @@ export async function collectDossier({ repo, entries, root, token = process.env.
     }
   }
 
-  // Claims: comments on issues saying "I'll work on this", and whether a PR followed. A PR
-  // answers a claim if it says "Closes #N", or if its title names the issue's topic.
-  const issueTitles = new Map();
-  const topicOf = async (n) => {
-    if (!issueTitles.has(n)) {
-      try {
-        issueTitles.set(n, String((await gh.get(`/repos/${repo}/issues/${n}`)).title || ''));
-      } catch {
-        issueTitles.set(n, '');
-      }
-    }
-    return issueTitles.get(n).replace(/^[^:]*:\s*/, '').trim().toLowerCase();
-  };
-  const claimedBy = new Map(); // issue -> [{ login, at }]
-  for (const c of comments) {
-    if (!isPerson(c.user) || !CLAIM_RE.test(c.body || '')) continue;
-    const issue = Number(/\/issues\/(\d+)$/.exec(c.issue_url)?.[1]);
-    if (prs.some((p) => p.number === issue)) continue; // a comment on a PR, not an issue
-    const a = acct(c.user.login);
-    if (a.claims.some((x) => x.issue === issue)) continue;
-    const topic = await topicOf(issue);
-    const pr = a.prs.find((p) => p.created >= c.created_at && (p.linked.includes(issue) || (topic.length > 3 && prs.find((x) => x.number === p.number)?.title.toLowerCase().includes(topic))));
-    a.claims.push({ issue, at: c.created_at, pr: pr?.number || null, hoursToPR: pr ? hours(c.created_at, pr.created) : null });
-    claimedBy.set(issue, [...(claimedBy.get(issue) || []), { login: c.user.login.toLowerCase(), at: c.created_at }]);
-  }
-  // PRs for an issue someone else had already claimed.
-  for (const a of accounts.values()) {
-    for (const p of a.prs) {
-      const issues = new Set(p.linked);
-      for (const [issue] of claimedBy) {
-        const topic = await topicOf(issue);
-        if (topic.length > 3 && prs.find((x) => x.number === p.number)?.title.toLowerCase().includes(topic)) issues.add(issue);
-      }
-      p.onOthersClaim = [...issues].some((i) => (claimedBy.get(i) || []).some((c) => c.login !== a.login.toLowerCase() && c.at < p.created));
-    }
-  }
-
   // Grades filed against entries they added.
   for (const issue of gradeIssues) {
     const verdict = VERDICT_RE.exec(issue.body || '')?.[1]?.toLowerCase();
@@ -148,7 +113,7 @@ export async function collectDossier({ repo, entries, root, token = process.env.
     try {
       createdAt = (await gh.get(`/users/${a.login}`)).created_at;
     } catch {}
-    const first = [...a.prs.map((p) => p.created), ...a.claims.map((c) => c.at)].sort()[0] || null;
+    const first = a.prs.map((p) => p.created).sort()[0] || null;
     const merged = a.prs.filter((p) => p.merged);
     const files = a.files.map((f) => {
       const present = entries.get(f.slug) && (f.file === 'index.md' || f.file === 'meta.yml' || (entries.get(f.slug).demos || []).some((d) => d.file === f.file) || f.file.startsWith('index.') || /\.(png|jpe?g|webp)$/.test(f.file));
@@ -170,9 +135,8 @@ export async function collectDossier({ repo, entries, root, token = process.env.
         open: a.prs.filter((p) => !p.closed).length,
       },
       medianHoursToMerge: median(merged.map((p) => hours(p.created, p.merged))),
-      prsOnOthersClaims: a.prs.filter((p) => p.onOthersClaim).length,
-      claims: { total: a.claims.length, withPR: a.claims.filter((c) => c.pr).length, abandoned: a.claims.filter((c) => !c.pr && hours(c.at, new Date().toISOString()) > 24 * 7).length },
-      medianHoursClaimToPR: median(a.claims.filter((c) => c.hoursToPR !== null).map((c) => c.hoursToPR)),
+      hoursToMerge: merged.map((p) => hours(p.created, p.merged)),
+      entries: [...new Set(files.filter((f) => f.file === 'index.md' && f.present).map((f) => f.slug))],
       entriesAdded: new Set(files.filter((f) => f.file === 'index.md').map((f) => f.slug)).size,
       filesAdded: files.length,
       filesRemovedSince: files.filter((f) => !f.present).map((f) => `${f.slug}/${f.file}`),
@@ -183,4 +147,49 @@ export async function collectDossier({ repo, entries, root, token = process.env.
   }
   out.sort((x, y) => (y.firstSeen || '').localeCompare(x.firstSeen || ''));
   return { generated: new Date().toISOString(), accounts: out };
+}
+
+/** What the Contributors page shows for one account: what they added, and nothing else. */
+export function publicProfile(a) {
+  return {
+    login: a.login,
+    maintainer: !!a.maintainer,
+    firstTimeContributor: !!a.firstTimeContributor,
+    firstSeen: a.firstSeen || null,
+    entries: a.entries || [],
+    filesAdded: a.filesAdded || 0,
+    prsMerged: (a.prs?.mergedAuto || 0) + (a.prs?.mergedByMaintainer || 0),
+  };
+}
+
+/** Similarity at or above this counts as "close to a copy" in the aggregate. */
+export const CLOSE_COPY = 0.5;
+
+/**
+ * Totals over outside (non-maintainer) accounts, for the Stats page. No logins, and
+ * nothing that is listed per account.
+ */
+export function aggregate(accounts) {
+  const outside = accounts.filter((a) => !a.maintainer);
+  const sum = (f) => outside.reduce((n, a) => n + (f(a) || 0), 0);
+  const known = (f) => outside.map(f).filter((x) => x !== null && x !== undefined);
+  const copies = known((a) => a.highestCopyScore);
+  return {
+    accounts: outside.length,
+    firstTimeContributors: outside.filter((a) => a.firstTimeContributor).length,
+    medianAccountAgeDays: median(known((a) => a.accountAgeDaysAtFirst)),
+    prs: {
+      opened: sum((a) => a.prs.opened),
+      mergedAuto: sum((a) => a.prs.mergedAuto),
+      mergedByMaintainer: sum((a) => a.prs.mergedByMaintainer),
+      closedUnmerged: sum((a) => a.prs.closedUnmerged),
+      open: sum((a) => a.prs.open),
+    },
+    // Over individual merged pull requests, so one busy account doesn't count once.
+    medianHoursToMerge: median(outside.flatMap((a) => a.hoursToMerge || [])),
+    filesAdded: sum((a) => a.filesAdded),
+    filesRemovedSince: sum((a) => a.filesRemovedSince.length),
+    copy: { accountsMeasured: copies.length, median: median(copies), closeToCopy: copies.filter((x) => x >= CLOSE_COPY).length },
+    grades: { pass: sum((a) => a.grades.pass), 'needs work': sum((a) => a.grades['needs work']), fail: sum((a) => a.grades.fail) },
+  };
 }
