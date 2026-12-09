@@ -1,0 +1,18 @@
+title: Fine-Tuning
+summary: Fine-tuning adapts a trained model to new examples by changing which outputs its learned parameters favor.
+kind: concept
+infobox:
+  field: Machine learning
+tags: [machine-learning, training]
+related: [gradient-descent, backpropagation, overfitting]
+sources:
+  - title: "Howard and Ruder (2018), Universal Language Model Fine-tuning for Text Classification, ACL"
+    url: https://aclanthology.org/P18-1031/
+  - title: "Hu et al. (2022), LoRA: Low-Rank Adaptation of Large Language Models, ICLR"
+    url: https://arxiv.org/abs/2106.09685
+  - title: "Brown et al. (2020), Language Models are Few-Shot Learners, NeurIPS"
+    url: https://arxiv.org/abs/2005.14165
+  - title: "Lewis et al. (2020), Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS"
+    url: https://arxiv.org/abs/2005.11401
+  - title: "Thompson et al. (2019), Overcoming Catastrophic Forgetting During Domain Adaptation of Neural Machine Translation, NAACL"
+    url: https://aclanthology.org/N19-1209/
